@@ -70,8 +70,8 @@ svg{width:16px;height:16px;fill:currentColor}
 </style></head>
 <body><main><aside>
 <h1>Swipe to mark</h1>
-<p>Pull a line right and hold. Or play the same swipe in both versions.</p>
-<div class="options" role="group" aria-label="Swipe feel"><button id="wider" aria-pressed="true">Wider</button><button id="original" aria-pressed="false">Original</button></div>
+<p>Jump back, pull a little too far, then return to the same spot. Try it yourself or play both versions.</p>
+<div class="options" role="group" aria-label="Swipe feel"><button id="fixed" aria-pressed="true">Fixed</button><button id="original" aria-pressed="false">Previous</button></div>
 <div class="controls">
 <button id="play" disabled><svg viewBox="0 0 20 20"><path d="M5 2L17 10L5 18Z"/></svg><span>Play gesture</span></button>
 <button id="speed" title="Toggle half speed for replay" aria-label="Half speed" aria-pressed="false">1×</button>
@@ -83,12 +83,14 @@ svg{width:16px;height:16px;fill:currentColor}
 <div class="step" id="hold">Ease back to pause</div>
 <div class="step" id="less">Pull left again to reverse</div>
 <div class="step" id="still">Pull farther left to stop</div>
-<div class="step" id="retreat">The question mark shrinks</div>
+<div class="step" id="correct">Return right to resume backward jumps</div>
+<div class="step" id="pause">Move right to pause again</div>
+<div class="step" id="advance">Only here does it go forward</div>
 <div class="step" id="finish">Slide closed without marking</div>
 </div>
 <div id="detail" data-caption="Pull a line right and hold" aria-hidden="true"><small>3×</small><svg viewBox="-36 -16 72 32"><g><path/><circle r="8" fill="none"/><text text-anchor="middle" y="5.6"></text></g></svg></div>
 </aside>
-<div class="stage"><iframe title="Salon" src="./reader/?v=4120bc7"></iframe><span id="finger"></span></div>
+<div class="stage"><iframe title="Salon" src="./reader/?v=76236d6"></iframe><span id="finger"></span></div>
 </main>
 <script>
 const $=q=>document.querySelector(q), frame=$('iframe'), dot=$('#finger'),play=$('#play'),speed=$('#speed');
@@ -99,20 +101,22 @@ const captions = {
   hold:'Ease back to pause',
   less:'Pull left again to reverse',
   still:'Pull farther left to stop',
-  retreat:'The question mark shrinks',
+  correct:'Return right to resume backward jumps',
+  pause:'Move right to pause again',
+  advance:'Only here does it go forward',
   finish:'Slide closed without marking'
 };
-const oldCaptions = {...captions,hold:'Already going back',less:'Already stopped',still:'The question mark is gone',retreat:'The stack begins to fold'};
+const oldCaptions = {...captions,correct:'The same correction jumps forward',pause:'It keeps going forward',advance:'Still moving forward'};
 function selectVersion(old){
   if(original===old)return;
   original=old;
-  $('#wider').setAttribute('aria-pressed',String(!old));
+  $('#fixed').setAttribute('aria-pressed',String(!old));
   $('#original').setAttribute('aria-pressed',String(old));
   for (const [id,label] of Object.entries(old?oldCaptions:captions)) $('#'+id).textContent=label;
   reset();
 }
 $('#original').onclick=()=>selectVersion(true);
-$('#wider').onclick=()=>selectVersion(false);
+$('#fixed').onclick=()=>selectVersion(false);
 function button(pause=false){
  play.querySelector("span").textContent=pause?"Pause":run?"Resume":played?"Replay":innerWidth<481?"Play":"Play gesture";
  play.querySelector("path").setAttribute('d',pause?'M4 3H8V17H4ZM12 3H16V17H12Z':'M5 2L17 10L5 18Z')
@@ -171,7 +175,7 @@ frame.onload=ready;
 if(frame.contentDocument?.readyState==='complete')ready();
 function reset(){
  if(run)stop(true);
- fresh=true;played=false;button();play.disabled=true;cue('');frame.src=original?'./reader/original.html?v=ee8cca9':'./reader/?v=4120bc7';
+ fresh=true;played=false;button();play.disabled=true;cue('');frame.src=original?'./reader/original.html?v=4120bc7':'./reader/?v=76236d6';
 }
 $('#reset').onclick=reset;
 speed.onclick=()=>{rate=rate===1?.5:1;speed.textContent=rate+'×';speed.setAttribute('aria-pressed',String(rate!==1))}
@@ -199,13 +203,15 @@ function replay(){
  win.requestAnimationFrame=fn=>{frames.set(++seq,fn);return seq};win.cancelAnimationFrame=id=>{if(!frames.delete(id))a.caf.call(win,id)};
  Object.defineProperty(win.performance,'now',{value:()=>a.clock, configurable:true});
  const points=[
-   [0,0,''],[300,0,'open'],[1150,172,'open'],[1730,172,'more'],
-   [2430,296,'more'],[4870,296,'more'],
-   [5200,253,'hold'],[6470,253,'hold'],
-   [6840,202,'less'],[8020,202,'less'],
-   [8450,158,'still'],[9460,158,'still'],
-   [9690,142,'retreat'],[10340,124,'retreat'],[10660,124,'retreat'],
-   [11120,99,'retreat'],[11430,99,'finish'],[12250,0,'finish'],[12650,0,'finish']];
+   [0,0,''],[300,0,'open'],[1150,172,'open'],[1530,172,'more'],
+   [2070,235,'more'],[4530,235,'more'],
+   [4860,198,'hold'],[5770,198,'hold'],
+   [6110,144,'less'],[7130,144,'less'],
+   [7440,95,'still'],[8560,95,'still'],
+   [8900,144,'correct'],[9960,144,'correct'],
+   [10260,198,'pause'],[11300,198,'pause'],
+   [11670,235,'advance'],[12630,235,'advance'],
+   [13390,65,'finish'],[13940,32,'finish'],[14400,0,'finish'],[14800,0,'finish']];
  function tick(t){
    if(run!==a)return;
    const dt=a.paused?0:Math.max(0,Math.min(t-a.started,36))*rate;
@@ -215,7 +221,7 @@ function replay(){
    const [start,dx,hint]=points[i-1],[end,to]=points[i];
    const p=(a.time-start)/(end-start),next=x0+dx+(to-dx)*p*p*(3-2*p);
    if(a.x!==next){a.x=next;send('pointermove')}
-   if(a.time>=12250&&!a.released){
+   if(a.time>=14400&&!a.released){
      send('pointerup');a.released=true;dot.style.display='none'
    }
    if(dt>0)for(const [id,fn] of [...frames]){if(frames.delete(id))fn(a.clock)}
