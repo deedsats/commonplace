@@ -48,10 +48,30 @@ svg{width:16px;height:16px;fill:currentColor}
 }
 @media(max-width:354px){#detail{display:none}.stage{height:min(844px,100dvh - 64px)}aside{min-height:56px}}
 @media(max-width:735px) and (max-height:560px){#detail{display:none}.stage{height:calc(100dvh - 64px)}aside{min-height:56px}}
+.options{display:flex;padding:3px;border-radius:22px;background:#85705718;gap:3px;margin-bottom:16px}
+.options button{flex:1;padding:2px 8px;min-height:34px;font-size:14px;color:var(--muted)}
+.options button[aria-pressed=true]{color:var(--ink);background:var(--desk);box-shadow:0 1px 3px #20180123,0 0 0 1px #60514213}
+#steps{margin-top:22px;padding-top:18px}
+#detail{top:calc(100% + 15px)}
+@media(min-width:736px) and (max-height:753px){#steps{display:none}aside{padding-bottom:115px}#detail{top:auto;bottom:0}}
+@media(max-width:735px){
+  aside{display:grid;grid-template-columns:max-content minmax(0,1fr);grid-template-areas:"switch detail" "play detail";column-gap:4px;row-gap:5px;width:min(100%,480px);padding:4px 10px 0}
+  .options{grid-area:switch;margin:0}
+  .controls{grid-area:play;justify-content:space-between}
+  .stage{height:min(844px,100dvh - 110px)}
+  #detail{grid-area:detail;top:0;width:100%;margin:auto}
+  #detail svg{width:min(190px,94%);height:auto;overflow:visible}
+  #detail:not(.active){opacity:1}
+  #detail:not(.active) svg{visibility:hidden}
+  #detail:not(.active)::after{content:attr(data-caption);position:absolute;inset:0;display:grid;place-items:center;line-height:1.35;color:var(--muted);font-size:13px;text-align:center;padding:0 7px;text-wrap:balance}
+}
+@media(max-width:354px){aside{display:flex;flex-direction:column}.options{width:205px}.stage{height:calc(100dvh - 110px)}}
+@media(max-width:735px) and (max-height:560px){aside{display:flex;justify-content:center;gap:14px}.stage{height:calc(100dvh - 70px)}}
 </style></head>
 <body><main><aside>
 <h1>Swipe to mark</h1>
-<p>Drag a line right and hold. Let go to mark, or pull all the way back to cancel.</p>
+<p>Pull a line right and hold. Or play the same swipe in both versions.</p>
+<div class="options" role="group" aria-label="Swipe feel"><button id="wider" aria-pressed="true">Wider</button><button id="original" aria-pressed="false">Original</button></div>
 <div class="controls">
 <button id="play" disabled><svg viewBox="0 0 20 20"><path d="M5 2L17 10L5 18Z"/></svg><span>Play gesture</span></button>
 <button id="speed" title="Toggle half speed for replay" aria-label="Half speed" aria-pressed="false">1×</button>
@@ -60,25 +80,50 @@ svg{width:16px;height:16px;fill:currentColor}
 <div id="steps">
 <div class="step" id="open">Release here to choose by hand</div>
 <div class="step" id="more">Pull farther and hold to advance</div>
-<div class="step" id="less">Ease back and hold to reverse</div>
+<div class="step" id="hold">Ease back to pause</div>
+<div class="step" id="less">Pull left again to reverse</div>
 <div class="step" id="still">Pull farther left to stop</div>
 <div class="step" id="retreat">The question mark shrinks</div>
 <div class="step" id="finish">Slide closed without marking</div>
 </div>
-<div id="detail" aria-hidden="true"><small>3×</small><svg viewBox="-36 -16 72 32"><g><path/><circle r="8" fill="none"/><text text-anchor="middle" y="5.6"></text></g></svg></div>
+<div id="detail" data-caption="Pull a line right and hold" aria-hidden="true"><small>3×</small><svg viewBox="-36 -16 72 32"><g><path/><circle r="8" fill="none"/><text text-anchor="middle" y="5.6"></text></g></svg></div>
 </aside>
-<div class="stage"><iframe title="Salon" src="./reader/"></iframe><span id="finger"></span></div>
+<div class="stage"><iframe title="Salon" src="./reader/?v=4120bc7"></iframe><span id="finger"></span></div>
 </main>
 <script>
 const $=q=>document.querySelector(q), frame=$('iframe'), dot=$('#finger'),play=$('#play'),speed=$('#speed');
-let run=null, rate=1, played=false, fresh=true;
+let run=null, rate=1, played=false, fresh=true, original=false;
+const captions = {
+  open:'Release here to choose by hand',
+  more:'Pull farther and hold to advance',
+  hold:'Ease back to pause',
+  less:'Pull left again to reverse',
+  still:'Pull farther left to stop',
+  retreat:'The question mark shrinks',
+  finish:'Slide closed without marking'
+};
+const oldCaptions = {...captions,hold:'Already going back',less:'Already stopped',still:'The question mark is gone',retreat:'The stack begins to fold'};
+function selectVersion(old){
+  if(original===old)return;
+  original=old;
+  $('#wider').setAttribute('aria-pressed',String(!old));
+  $('#original').setAttribute('aria-pressed',String(old));
+  for (const [id,label] of Object.entries(old?oldCaptions:captions)) $('#'+id).textContent=label;
+  reset();
+}
+$('#original').onclick=()=>selectVersion(true);
+$('#wider').onclick=()=>selectVersion(false);
 function button(pause=false){
  play.querySelector("span").textContent=pause?"Pause":run?"Resume":played?"Replay":innerWidth<481?"Play":"Play gesture";
  play.querySelector("path").setAttribute('d',pause?'M4 3H8V17H4ZM12 3H16V17H12Z':'M5 2L17 10L5 18Z')
 }
 button();
 window.addEventListener("resize",()=>button(!!run&&!run.paused));
-function cue(id){document.querySelectorAll('.step').forEach(el=>el.classList.toggle('on',id===el.id))}
+function cue(id){
+  document.querySelectorAll('.step').forEach(el=>el.classList.toggle('on',id===el.id));
+  const label=run && id ? (original?oldCaptions:captions)[id] : 'Pull a line right and hold';
+  if($('#detail').dataset.caption!==label)$('#detail').dataset.caption=label;
+}
 function observeBubble(doc){
  const detail=$('#detail'), magnified=detail.querySelector('g'), ink=magnified.querySelector('path'), glyph=magnified.querySelector('text'),cutout=magnified.querySelector('circle');
  detail.classList.remove('active');
@@ -126,7 +171,7 @@ frame.onload=ready;
 if(frame.contentDocument?.readyState==='complete')ready();
 function reset(){
  if(run)stop(true);
- fresh=true;played=false;button();play.disabled=true;cue('');frame.src='./reader/';
+ fresh=true;played=false;button();play.disabled=true;cue('');frame.src=original?'./reader/original.html?v=ee8cca9':'./reader/?v=4120bc7';
 }
 $('#reset').onclick=reset;
 speed.onclick=()=>{rate=rate===1?.5:1;speed.textContent=rate+'×';speed.setAttribute('aria-pressed',String(rate!==1))}
@@ -154,11 +199,13 @@ function replay(){
  win.requestAnimationFrame=fn=>{frames.set(++seq,fn);return seq};win.cancelAnimationFrame=id=>{if(!frames.delete(id))a.caf.call(win,id)};
  Object.defineProperty(win.performance,'now',{value:()=>a.clock, configurable:true});
  const points=[
-   [0,0,''],[300,0,'open'],[1150,172,'open'],[1830,172,'more'],
-   [2540,296,'more'],[4920,296,'more'],[5120,279,'more'],[5480,279,'less'],
-   [5800,249,'less'],[7000,249,'less'],[7300,216,'still'],[8340,216,'still'],
-   [8590,196,'retreat'],[9190,178,'retreat'],[9490,178,'retreat'],[10080,155,'retreat'],
-   [10500,155,'finish'],[11400,6,'finish'],[11800,6,'finish']];
+   [0,0,''],[300,0,'open'],[1150,172,'open'],[1730,172,'more'],
+   [2430,296,'more'],[4870,296,'more'],
+   [5200,253,'hold'],[6470,253,'hold'],
+   [6840,202,'less'],[8020,202,'less'],
+   [8450,158,'still'],[9460,158,'still'],
+   [9690,142,'retreat'],[10340,124,'retreat'],[10660,124,'retreat'],
+   [11120,99,'retreat'],[11430,99,'finish'],[12250,0,'finish'],[12650,0,'finish']];
  function tick(t){
    if(run!==a)return;
    const dt=a.paused?0:Math.max(0,Math.min(t-a.started,36))*rate;
@@ -168,7 +215,7 @@ function replay(){
    const [start,dx,hint]=points[i-1],[end,to]=points[i];
    const p=(a.time-start)/(end-start),next=x0+dx+(to-dx)*p*p*(3-2*p);
    if(a.x!==next){a.x=next;send('pointermove')}
-   if(a.time>=11400&&!a.released){
+   if(a.time>=12250&&!a.released){
      send('pointerup');a.released=true;dot.style.display='none'
    }
    if(dt>0)for(const [id,fn] of [...frames]){if(frames.delete(id))fn(a.clock)}
